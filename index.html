@@ -272,23 +272,6 @@
               </h2>
               <p class="text-xs text-slate-500 dark:text-slate-400">Adicione gastos manualmente ou importe o extrato CSV da fatura</p>
             </div>
-            <div class="flex items-center gap-2">
-              <button onclick="openEditNubankTargetModal()" class="text-xs font-medium px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition flex items-center gap-1">
-                Meta: <span id="nubank-target-display" class="font-bold tabular-nums">R$ 2.500,00</span>
-                <i data-lucide="pencil" class="w-3 h-3 text-slate-400"></i>
-              </button>
-            </div>
-          </div>
-
-          <!-- Barra de Progresso da Meta + Teto Diário -->
-          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800 space-y-2">
-            <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div id="nubank-progress-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
-            </div>
-            <div id="nubank-alert-msg" class="flex flex-wrap items-center justify-between gap-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-              <span>Disponível na meta: R$ 2.500,00</span>
-              <span>0% usado</span>
-            </div>
           </div>
 
           <!-- Gráfico Compacto de Categorias (Onde vai o dinheiro) -->
@@ -1298,39 +1281,10 @@
         ? 'Após fixas pagas e gastos do mês'
         : (pixTotalSpent > 0 ? `Inclui ${formatBRL(pixTotalSpent)} no Pix/Débito` : 'Após fixas pagas e fatura Nubank');
 
-      const target = Number(data.nubankTarget) || 2500;
-      const pct = target > 0 ? Math.min(100, (nubankTotalInvoice / target) * 100) : 0;
-      const realPct = target > 0 ? (nubankTotalInvoice / target) * 100 : 0;
-      const remaining = target - nubankTotalInvoice;
-
-      const now = new Date();
-      const [selY, selM] = appState.currentMonth.split('-').map(Number);
-      const lastDayOfMonth = new Date(selY, selM, 0).getDate();
-      const currentDay = (now.getFullYear() === selY && (now.getMonth() + 1) === selM) ? now.getDate() : 1;
-      const daysLeft = Math.max(1, lastDayOfMonth - currentDay + 1);
-      const safeDailyBudget = remaining > 0 ? (remaining / daysLeft) : 0;
-
-      document.getElementById('nubank-target-display').textContent = formatBRL(target);
-      const bar = document.getElementById('nubank-progress-bar');
-      bar.style.width = `${pct}%`;
-      const alertMsg = document.getElementById('nubank-alert-msg');
       const metaStatusEl = document.getElementById('kpi-meta-status');
-
-      if (realPct > 100) {
-        bar.className = 'h-full rounded-full bg-rose-500 transition-all duration-300';
-        alertMsg.innerHTML = `<span class="text-rose-600 dark:text-rose-400 font-medium">Passou ${formatBRL(Math.abs(remaining))} da meta (${realPct.toFixed(0)}%)</span><span>Segurar gastos até fechar</span>`;
-        metaStatusEl.textContent = hc.balance ? 'Oculto' : 'Acima';
-        metaStatusEl.className = hc.balance ? 'text-slate-500' : 'text-rose-600 dark:text-rose-400';
-      } else if (realPct >= 80) {
-        bar.className = 'h-full rounded-full bg-amber-500 transition-all duration-300';
-        alertMsg.innerHTML = `<span class="text-amber-600 dark:text-amber-400 font-medium">Restam ${formatBRL(remaining)} (${realPct.toFixed(0)}%)</span><span>Teto diário: <strong>${formatBRL(safeDailyBudget)}/dia</strong></span>`;
-        metaStatusEl.textContent = hc.balance ? 'Oculto' : `${realPct.toFixed(0)}%`;
-        metaStatusEl.className = hc.balance ? 'text-slate-500' : 'text-amber-600 dark:text-amber-400';
-      } else {
-        bar.className = 'h-full rounded-full bg-emerald-500 transition-all duration-300';
-        alertMsg.innerHTML = `<span>Disponível na meta: <strong class="text-emerald-600 dark:text-emerald-400">${formatBRL(remaining)}</strong></span><span>Livre: <strong>${formatBRL(safeDailyBudget)}/dia</strong> (${daysLeft}d)</span>`;
-        metaStatusEl.textContent = hc.balance ? 'Oculto' : `${realPct.toFixed(0)}%`;
-        metaStatusEl.className = hc.balance ? 'text-slate-500' : 'text-emerald-600 dark:text-emerald-400';
+      if (metaStatusEl) {
+        metaStatusEl.textContent = hc.balance ? 'Oculto' : (freeBalance >= 0 ? 'Livre' : 'Negativo');
+        metaStatusEl.className = `text-[10px] font-semibold px-2 py-0.5 rounded-full ${hc.balance ? 'bg-slate-500/10 text-slate-500' : (freeBalance >= 0 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400')}`;
       }
 
       renderFixedUnifiedList();
@@ -1595,8 +1549,33 @@
           return;
         }
 
-        const sep = lines[0].includes(';') ? ';' : ',';
-        const headers = lines[0].toLowerCase().split(sep).map(h => h.replace(/"/g, '').trim());
+        const parseCSVRow = (rowStr, delimiter) => {
+          const result = [];
+          let current = '';
+          let inQuotes = false;
+          for (let i = 0; i < rowStr.length; i++) {
+            const ch = rowStr[i];
+            if (ch === '"') {
+              if (inQuotes && rowStr[i + 1] === '"') {
+                current += '"';
+                i++;
+              } else {
+                inQuotes = !inQuotes;
+              }
+            } else if (ch === delimiter && !inQuotes) {
+              result.push(current.trim());
+              current = '';
+            } else {
+              current += ch;
+            }
+          }
+          result.push(current.trim());
+          return result;
+        };
+
+        const headerLine = lines[0];
+        const sep = headerLine.includes(';') ? ';' : ',';
+        const headers = parseCSVRow(headerLine, sep).map(h => h.toLowerCase());
         const idxDate = headers.findIndex(h => h.includes('date') || h.includes('data'));
         const idxTitle = headers.findIndex(h => h.includes('title') || h.includes('descri') || h.includes('estabelecimento'));
         const idxAmount = headers.findIndex(h => h.includes('amount') || h.includes('valor'));
@@ -1610,14 +1589,18 @@
         let added = 0;
 
         for (let i = 1; i < lines.length; i++) {
-          const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+          const cols = parseCSVRow(lines[i], sep);
           if (cols.length <= Math.max(idxDate, idxTitle, idxAmount)) continue;
 
           const rawDate = cols[idxDate];
           const title = cols[idxTitle];
-          let rawVal = cols[idxAmount].replace('R$', '').trim();
+          let rawVal = cols[idxAmount].replace(/R\$/gi, '').replace(/\s+/g, '').trim();
           if (rawVal.includes(',') && rawVal.includes('.')) {
-            rawVal = rawVal.replace(/\./g, '').replace(',', '.');
+            if (rawVal.lastIndexOf(',') > rawVal.lastIndexOf('.')) {
+              rawVal = rawVal.replace(/\./g, '').replace(',', '.');
+            } else {
+              rawVal = rawVal.replace(/,/g, '');
+            }
           } else if (rawVal.includes(',')) {
             rawVal = rawVal.replace(',', '.');
           }
