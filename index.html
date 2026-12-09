@@ -1045,6 +1045,15 @@
             appState.months[mKey] = cloudPayload.data;
           }
         });
+        // Normaliza todos os meses carregados e garante projeções/parcelas em todos eles
+        const prevMonth = appState.currentMonth;
+        Object.keys(appState.months).sort().forEach(mKey => {
+          appState.currentMonth = mKey;
+          getCurrentMonthData();
+        });
+        appState.currentMonth = prevMonth;
+        getCurrentMonthData();
+
         saveLocalState();
         renderAll();
       } catch (err) {
@@ -1063,12 +1072,18 @@
         if (snap.exists()) {
           const cloudPayload = snap.data();
           if (cloudPayload && cloudPayload.data) {
-            const beforeCount = Array.isArray(cloudPayload.data.cardInstallments) ? cloudPayload.data.cardInstallments.length : 0;
+            const rawInst = Array.isArray(cloudPayload.data.cardInstallments) ? cloudPayload.data.cardInstallments : [];
+            const rawSig = JSON.stringify(rawInst.map(i => `${i.name}|${i.cur}/${i.total}|${i.monthlyAmount}`));
+
             appState.months[monthKey] = cloudPayload.data;
             const normalized = getCurrentMonthData();
+            const normSig = JSON.stringify(normalized.cardInstallments.map(i => `${i.name}|${i.cur}/${i.total}|${i.monthlyAmount}`));
+
             saveLocalState();
             renderAll();
-            if (normalized.cardInstallments.length > beforeCount) {
+
+            // Se o documento na nuvem tinha parcelas desatualizadas/faltando (ex.: 2026-12 antes da detecção), grava a versão completa na nuvem
+            if (normSig !== rawSig) {
               await setDoc(docRef, { data: normalized, updatedAt: Date.now() }, { merge: true });
             }
           }
