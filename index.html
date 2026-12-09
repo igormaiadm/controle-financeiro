@@ -1383,6 +1383,197 @@
       }
     };
 
+    // =========================================================================
+    // CONTROLE DE MODAIS UNIVERSAIS & EDIÇÃO DE ENTRADAS / CONTAS FIXAS
+    // =========================================================================
+    window.openModal = (title, bodyHTML) => {
+      const titleEl = document.getElementById('modal-title');
+      const bodyEl = document.getElementById('modal-body');
+      const backdropEl = document.getElementById('modal-backdrop');
+      if (titleEl) titleEl.textContent = title;
+      if (bodyEl) bodyEl.innerHTML = bodyHTML;
+      if (backdropEl) backdropEl.classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.closeModal = () => {
+      const backdropEl = document.getElementById('modal-backdrop');
+      if (backdropEl) backdropEl.classList.add('hidden');
+    };
+
+    document.getElementById('modal-backdrop')?.addEventListener('click', (e) => {
+      if (e.target.id === 'modal-backdrop') window.closeModal();
+    });
+
+    window.openEditIncomeModal = () => {
+      const data = getCurrentMonthData();
+      openModal('Editar Entradas Líquidas do Mês', `
+        <form onsubmit="saveEditIncomeModal(event)" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">1ª Quinzena — Dia 15 (R$)</label>
+            <input type="number" id="inc-edit-q1" step="0.01" min="0" value="${data.incomeQ1 ?? 5394.58}" required
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">2ª Quinzena — Fim do Mês (R$)</label>
+            <input type="number" id="inc-edit-q2" step="0.01" min="0" value="${data.incomeQ2 ?? 4140.45}" required
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Renda Extra / Bônus no Mês (R$)</label>
+            <input type="number" id="inc-edit-extra" step="0.01" min="0" value="${data.incomeExtra ?? 0}"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
+          </div>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold">Salvar Entradas</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.saveEditIncomeModal = async (e) => {
+      e.preventDefault();
+      const data = getCurrentMonthData();
+      data.incomeQ1 = parseFloat(document.getElementById('inc-edit-q1').value) || 0;
+      data.incomeQ2 = parseFloat(document.getElementById('inc-edit-q2').value) || 0;
+      data.incomeExtra = parseFloat(document.getElementById('inc-edit-extra').value) || 0;
+      await persistMonthData();
+      closeModal();
+      renderAll();
+      showToast('Entradas atualizadas!');
+    };
+
+    window.openAddFixedModal = () => {
+      openModal('Nova Conta Fixa', `
+        <form onsubmit="saveNewFixedModal(event)" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Nome da Conta</label>
+            <input type="text" id="fix-new-name" required placeholder="Ex: Seguro Auto, Academia..."
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-500 dark:text-slate-400 mb-1">Valor (R$)</label>
+              <input type="number" id="fix-new-amount" step="0.01" min="0.01" required
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-slate-500 dark:text-slate-400 mb-1">Vencimento</label>
+              <input type="text" id="fix-new-due" placeholder="Ex: Dia 15" value="Dia 15"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-500 dark:text-slate-400 mb-1">Grupo</label>
+              <select id="fix-new-group" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm">
+                <option value="Geral">Geral</option>
+                <option value="Moradia">Moradia</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-500 dark:text-slate-400 mb-1">Quinzena de Pagamento</label>
+              <select id="fix-new-quinzena" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm">
+                <option value="1">1ª Quinzena</option>
+                <option value="2">2ª Quinzena</option>
+              </select>
+            </div>
+          </div>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold">Adicionar</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.saveNewFixedModal = async (e) => {
+      e.preventDefault();
+      const data = getCurrentMonthData();
+      data.fixedItems.push({
+        id: `fix-${Date.now()}`,
+        name: document.getElementById('fix-new-name').value.trim(),
+        amount: parseFloat(document.getElementById('fix-new-amount').value) || 0,
+        dueDay: document.getElementById('fix-new-due').value.trim() || 'Mensal',
+        group: document.getElementById('fix-new-group').value,
+        quinzena: parseInt(document.getElementById('fix-new-quinzena').value, 10) || 1,
+        paid: false
+      });
+      await persistMonthData();
+      closeModal();
+      renderAll();
+      showToast('Conta fixa adicionada!');
+    };
+
+    window.openEditFixedModal = (id) => {
+      const data = getCurrentMonthData();
+      const item = data.fixedItems.find(i => i.id === id);
+      if (!item) return;
+
+      openModal('Editar Conta Fixa', `
+        <form onsubmit="saveEditFixedModal(event, '${id}')" class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Nome da Conta</label>
+            <input type="text" id="fix-edit-name" value="${escapeHTML(item.name)}" required
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-500 dark:text-slate-400 mb-1">Valor (R$)</label>
+              <input type="number" id="fix-edit-amount" step="0.01" min="0" value="${item.amount}" required
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-slate-500 dark:text-slate-400 mb-1">Vencimento</label>
+              <input type="text" id="fix-edit-due" value="${escapeHTML(item.dueDay || 'Mensal')}"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-500 dark:text-slate-400 mb-1">Grupo</label>
+              <select id="fix-edit-group" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm">
+                <option value="Geral" ${item.group !== 'Moradia' ? 'selected' : ''}>Geral</option>
+                <option value="Moradia" ${item.group === 'Moradia' ? 'selected' : ''}>Moradia</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-500 dark:text-slate-400 mb-1">Quinzena de Pagamento</label>
+              <select id="fix-edit-quinzena" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm">
+                <option value="1" ${item.quinzena !== 2 ? 'selected' : ''}>1ª Quinzena</option>
+                <option value="2" ${item.quinzena === 2 ? 'selected' : ''}>2ª Quinzena</option>
+              </select>
+            </div>
+          </div>
+          <div class="pt-2 flex items-center justify-between">
+            <button type="button" onclick="deleteFixedModal('${id}')" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-500/10 font-medium">Excluir</button>
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Cancelar</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold">Salvar</button>
+            </div>
+          </div>
+        </form>
+      `);
+    };
+
+    window.saveEditFixedModal = async (e, id) => {
+      e.preventDefault();
+      const data = getCurrentMonthData();
+      const item = data.fixedItems.find(i => i.id === id);
+      if (item) {
+        item.name = document.getElementById('fix-edit-name').value.trim();
+        item.amount = parseFloat(document.getElementById('fix-edit-amount').value) || 0;
+        item.dueDay = document.getElementById('fix-edit-due').value.trim() || 'Mensal';
+        item.group = document.getElementById('fix-edit-group').value;
+        item.quinzena = parseInt(document.getElementById('fix-edit-quinzena').value, 10) || 1;
+        await persistMonthData();
+        closeModal();
+        renderAll();
+        showToast('Conta fixa atualizada!');
+      }
+    };
+
     function renderInstallmentsList() {
       const container = document.getElementById('installments-list-container');
       const data = getCurrentMonthData();
@@ -1541,7 +1732,7 @@
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = async (e) => {
+      reader.onload = (e) => {
         const text = e.target.result;
         const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
         if (lines.length < 2) {
@@ -1573,6 +1764,12 @@
           return result;
         };
 
+        const normalizeDesc = (str) => String(str || '')
+          .toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
         const headerLine = lines[0];
         const sep = headerLine.includes(';') ? ';' : ',';
         const headers = parseCSVRow(headerLine, sep).map(h => h.toLowerCase());
@@ -1586,7 +1783,14 @@
         }
 
         const data = getCurrentMonthData();
-        let added = 0;
+        // Conta quantas ocorrências idênticas já existem no mês (para suportar duas compras reais iguais no mesmo dia sem falsos duplicados)
+        const existingCounts = {};
+        data.dailyExpenses.forEach(ex => {
+          const sig = `${ex.date || ''}|${normalizeDesc(ex.desc)}|${Number(ex.amount).toFixed(2)}`;
+          existingCounts[sig] = (existingCounts[sig] || 0) + 1;
+        });
+
+        const parsedItems = [];
 
         for (let i = 1; i < lines.length; i++) {
           const cols = parseCSVRow(lines[i], sep);
@@ -1615,235 +1819,155 @@
             isoDate = `${yyyy}-${mm}-${dd}`;
           }
 
-          const duplicate = data.dailyExpenses.some(ex => ex.date === isoDate && ex.desc === title && Math.abs(ex.amount - amount) < 0.01);
-          if (!duplicate) {
-            data.dailyExpenses.push({
-              id: `csv-${Date.now()}-${i}`,
-              date: isoDate,
-              desc: title,
-              amount,
-              paymentType: 'nubank',
-              category: inferExpenseCategory(title),
-              status: 'nubank_fatura',
-              importedFromCsv: true
-            });
-            added++;
+          const sig = `${isoDate}|${normalizeDesc(title)}|${amount.toFixed(2)}`;
+          const alreadyExists = (existingCounts[sig] || 0) > 0;
+          if (alreadyExists) {
+            existingCounts[sig] -= 1;
           }
+
+          parsedItems.push({
+            date: isoDate,
+            desc: title,
+            amount,
+            alreadyExists,
+            selected: !alreadyExists
+          });
         }
 
         event.target.value = '';
-        await persistMonthData();
-        renderAll();
-        showToast(`${added} ${added === 1 ? 'compra importada' : 'compras importadas'} da fatura Nubank!`);
+
+        if (!parsedItems.length) {
+          showToast('Nenhuma compra válida encontrada neste CSV.');
+          return;
+        }
+
+        window._pendingCsvImportItems = parsedItems;
+        openCsvReviewModal();
       };
       reader.readAsText(file, 'UTF-8');
     };
 
-    // Modais de Edição
-    function openModal(title, bodyHTML) {
-      document.getElementById('modal-title').textContent = title;
-      document.getElementById('modal-body').innerHTML = bodyHTML;
-      document.getElementById('modal-backdrop').classList.remove('hidden');
-      lucide.createIcons();
-    }
+    window.openCsvReviewModal = () => {
+      const items = window._pendingCsvImportItems || [];
+      const newCount = items.filter(i => !i.alreadyExists).length;
+      const dupCount = items.filter(i => i.alreadyExists).length;
 
-    window.closeModal = () => {
-      document.getElementById('modal-backdrop').classList.add('hidden');
-    };
+      const listHTML = items.map((item, idx) => {
+        const formattedDate = item.date ? item.date.split('-').reverse().join('/') : '--/--';
+        const statusBadge = item.alreadyExists
+          ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold">Já lançado</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold">Novo</span>`;
 
-    window.openEditIncomeModal = () => {
-      const data = getCurrentMonthData();
-      openModal('Editar Entradas Líquidas do Mês', `
-        <form onsubmit="saveEditIncomeModal(event)" class="space-y-3 text-xs">
-          <div>
-            <label class="block text-slate-500 dark:text-slate-400 mb-1">1ª Quinzena (Dia 15)</label>
-            <input type="number" id="edit-q1" step="0.01" value="${data.incomeQ1}" required
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
-          </div>
-          <div>
-            <label class="block text-slate-500 dark:text-slate-400 mb-1">2ª Quinzena (Último dia útil)</label>
-            <input type="number" id="edit-q2" step="0.01" value="${data.incomeQ2}" required
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
-          </div>
-          <div>
-            <label class="block text-slate-500 dark:text-slate-400 mb-1">Renda Extra / Bônus</label>
-            <input type="number" id="edit-extra" step="0.01" value="${data.incomeExtra || 0}"
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
-          </div>
-          <div class="pt-2 flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Cancelar</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold">Salvar</button>
-          </div>
-        </form>
-      `);
-    };
-
-    window.saveEditIncomeModal = async (e) => {
-      e.preventDefault();
-      const data = getCurrentMonthData();
-      data.incomeQ1 = parseFloat(document.getElementById('edit-q1').value) || 0;
-      data.incomeQ2 = parseFloat(document.getElementById('edit-q2').value) || 0;
-      data.incomeExtra = parseFloat(document.getElementById('edit-extra').value) || 0;
-      await persistMonthData();
-      closeModal();
-      renderAll();
-      showToast('Entradas atualizadas!');
-    };
-
-    window.openEditNubankTargetModal = () => {
-      const data = getCurrentMonthData();
-      openModal('Meta Mensal da Fatura Nubank', `
-        <form onsubmit="saveNubankTargetModal(event)" class="space-y-3 text-xs">
-          <div>
-            <label class="block text-slate-500 dark:text-slate-400 mb-1">Teto de gastos no cartão (R$)</label>
-            <input type="number" id="edit-nubank-target" step="0.01" value="${data.nubankTarget}" required
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
-          </div>
-          <div class="pt-2 flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Cancelar</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold">Salvar Meta</button>
-          </div>
-        </form>
-      `);
-    };
-
-    window.saveNubankTargetModal = async (e) => {
-      e.preventDefault();
-      const data = getCurrentMonthData();
-      data.nubankTarget = parseFloat(document.getElementById('edit-nubank-target').value) || 2500;
-      await persistMonthData();
-      closeModal();
-      renderAll();
-      showToast('Meta do cartão atualizada!');
-    };
-
-    window.openAddFixedModal = () => {
-      openModal('Nova Conta Fixa', `
-        <form onsubmit="saveNewFixedModal(event)" class="space-y-3 text-xs">
-          <div>
-            <label class="block text-slate-500 dark:text-slate-400 mb-1">Nome da conta</label>
-            <input type="text" id="fix-new-name" required placeholder="Ex: Academia, Seguro..."
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-slate-500 dark:text-slate-400 mb-1">Valor (R$)</label>
-              <input type="number" id="fix-new-amount" step="0.01" min="0.01" required
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
+        return `
+          <label class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${item.alreadyExists ? 'bg-slate-50/60 dark:bg-slate-850/40 border-slate-200/70 dark:border-slate-800/70 opacity-75' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-purple-400'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" data-csv-idx="${idx}" ${item.selected ? 'checked' : ''} onchange="updateCsvReviewSummary()"
+                class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 cursor-pointer shrink-0" />
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate">${escapeHTML(item.desc)}</div>
+                <div class="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                  <span>${formattedDate}</span>
+                  <span>•</span>
+                  ${statusBadge}
+                </div>
+              </div>
             </div>
+            <span class="text-xs font-bold tabular-nums shrink-0">${formatBRL(item.amount)}</span>
+          </label>
+        `;
+      }).join('');
+
+      openModal('Conferir Compras do CSV Nubank', `
+        <div class="space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <label class="block text-slate-500 dark:text-slate-400 mb-1">Tipo</label>
-              <select id="fix-new-group" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm">
-                <option value="Geral">Geral</option>
-                <option value="Moradia">Moradia</option>
-              </select>
+              <div class="font-semibold text-purple-900 dark:text-purple-300">${items.length} compras lidas no arquivo</div>
+              <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                <strong class="text-emerald-600 dark:text-emerald-400">${newCount} novas</strong> • <strong class="text-amber-600 dark:text-amber-400">${dupCount} já lançadas</strong> (desmarcadas)
+              </div>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="toggleAllCsvCheckboxes('new')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-[11px] font-medium hover:border-purple-500">Só Novas</button>
+              <button type="button" onclick="toggleAllCsvCheckboxes('all')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-[11px] font-medium hover:border-purple-500">Marcar Todas</button>
+              <button type="button" onclick="toggleAllCsvCheckboxes('none')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-[11px] font-medium hover:border-purple-500">Desmarcar</button>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-slate-500 dark:text-slate-400 mb-1">Vencimento</label>
-              <input type="text" id="fix-new-due" placeholder="Ex: Dia 15"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm" />
-            </div>
-            <div>
-              <label class="block text-slate-500 dark:text-slate-400 mb-1">Pagar com</label>
-              <select id="fix-new-quinzena" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm">
-                <option value="1">1ª Quinzena</option>
-                <option value="2">2ª Quinzena</option>
-              </select>
-            </div>
-          </div>
-          <div class="pt-2 flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Cancelar</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold">Adicionar</button>
-          </div>
-        </form>
-      `);
-    };
 
-    window.saveNewFixedModal = async (e) => {
-      e.preventDefault();
-      const data = getCurrentMonthData();
-      data.fixedItems.push({
-        id: `fix-${Date.now()}`,
-        name: document.getElementById('fix-new-name').value.trim(),
-        amount: parseFloat(document.getElementById('fix-new-amount').value) || 0,
-        group: document.getElementById('fix-new-group').value,
-        dueDay: document.getElementById('fix-new-due').value.trim() || 'Mensal',
-        quinzena: parseInt(document.getElementById('fix-new-quinzena').value, 10) || 1,
-        paid: false
-      });
-      await persistMonthData();
-      closeModal();
-      renderAll();
-      showToast('Conta fixa adicionada!');
-    };
+          <div id="csv-review-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+            ${listHTML}
+          </div>
 
-    window.openEditFixedModal = (id) => {
-      const data = getCurrentMonthData();
-      const item = data.fixedItems.find(i => i.id === id);
-      if (!item) return;
-
-      openModal('Editar Conta Fixa', `
-        <form onsubmit="saveEditFixedModal(event, '${id}')" class="space-y-3 text-xs">
-          <div>
-            <label class="block text-slate-500 dark:text-slate-400 mb-1">Descrição</label>
-            <input type="text" id="fix-edit-name" value="${escapeHTML(item.name)}" required
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-slate-500 dark:text-slate-400 mb-1">Valor (R$)</label>
-              <input type="number" id="fix-edit-amount" step="0.01" value="${item.amount}" required
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm font-semibold tabular-nums" />
-            </div>
-            <div>
-              <label class="block text-slate-500 dark:text-slate-400 mb-1">Tipo</label>
-              <select id="fix-edit-group" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm">
-                <option value="Geral" ${item.group === 'Geral' ? 'selected' : ''}>Geral</option>
-                <option value="Moradia" ${item.group === 'Moradia' ? 'selected' : ''}>Moradia</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-slate-500 dark:text-slate-400 mb-1">Vencimento</label>
-              <input type="text" id="fix-edit-due" value="${escapeHTML(item.dueDay || '')}"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm" />
-            </div>
-            <div>
-              <label class="block text-slate-500 dark:text-slate-400 mb-1">Pagar com</label>
-              <select id="fix-edit-quinzena" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm">
-                <option value="1" ${item.quinzena !== 2 ? 'selected' : ''}>1ª Quinzena</option>
-                <option value="2" ${item.quinzena === 2 ? 'selected' : ''}>2ª Quinzena</option>
-              </select>
-            </div>
-          </div>
-          <div class="pt-2 flex items-center justify-between">
-            <button type="button" onclick="deleteFixedModal('${id}')" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-500/10 font-medium">Excluir</button>
+          <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div id="csv-review-total" class="text-xs font-semibold text-slate-700 dark:text-slate-300 tabular-nums"></div>
             <div class="flex gap-2">
               <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Cancelar</button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold">Salvar</button>
+              <button type="button" onclick="confirmCsvReviewImport()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold shadow-sm">Importar Selecionadas</button>
             </div>
           </div>
-        </form>
+        </div>
       `);
+
+      updateCsvReviewSummary();
     };
 
-    window.saveEditFixedModal = async (e, id) => {
-      e.preventDefault();
+    window.toggleAllCsvCheckboxes = (mode) => {
+      const items = window._pendingCsvImportItems || [];
+      document.querySelectorAll('#csv-review-list input[type="checkbox"]').forEach(cb => {
+        const idx = parseInt(cb.getAttribute('data-csv-idx'), 10);
+        if (mode === 'all') cb.checked = true;
+        else if (mode === 'none') cb.checked = false;
+        else if (mode === 'new') cb.checked = !items[idx]?.alreadyExists;
+      });
+      updateCsvReviewSummary();
+    };
+
+    window.updateCsvReviewSummary = () => {
+      const items = window._pendingCsvImportItems || [];
+      let count = 0;
+      let sum = 0;
+      document.querySelectorAll('#csv-review-list input[type="checkbox"]').forEach(cb => {
+        const idx = parseInt(cb.getAttribute('data-csv-idx'), 10);
+        if (cb.checked && items[idx]) {
+          count++;
+          sum += Number(items[idx].amount) || 0;
+        }
+      });
+      const el = document.getElementById('csv-review-total');
+      if (el) el.textContent = `${count} selecionadas • ${formatBRL(sum)}`;
+    };
+
+    window.confirmCsvReviewImport = async () => {
+      const items = window._pendingCsvImportItems || [];
       const data = getCurrentMonthData();
-      const item = data.fixedItems.find(i => i.id === id);
-      if (item) {
-        item.name = document.getElementById('fix-edit-name').value.trim();
-        item.amount = parseFloat(document.getElementById('fix-edit-amount').value) || 0;
-        item.group = document.getElementById('fix-edit-group').value;
-        item.dueDay = document.getElementById('fix-edit-due').value.trim();
-        item.quinzena = parseInt(document.getElementById('fix-edit-quinzena').value, 10) || 1;
+      let added = 0;
+
+      document.querySelectorAll('#csv-review-list input[type="checkbox"]').forEach(cb => {
+        const idx = parseInt(cb.getAttribute('data-csv-idx'), 10);
+        if (cb.checked && items[idx]) {
+          const it = items[idx];
+          data.dailyExpenses.push({
+            id: `csv-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+            date: it.date,
+            desc: it.desc,
+            amount: it.amount,
+            paymentType: 'nubank',
+            category: inferExpenseCategory(it.desc),
+            status: 'nubank_fatura',
+            importedFromCsv: true
+          });
+          added++;
+        }
+      });
+
+      window._pendingCsvImportItems = [];
+      closeModal();
+
+      if (added > 0) {
         await persistMonthData();
-        closeModal();
         renderAll();
-        showToast('Conta atualizada!');
+        showToast(`${added} ${added === 1 ? 'compra importada' : 'compras importadas'} sem duplicar!`);
+      } else {
+        showToast('Nenhuma compra nova selecionada.');
       }
     };
 
