@@ -905,10 +905,15 @@
       const genericGroups = ['compras parceladas diversas', 'passagens / viagem', 'móveis / eletros casa'];
       d.cardInstallments = d.cardInstallments.filter(item => !genericGroups.includes((item.name || '').toLowerCase()));
 
+      const suppressed = Array.isArray(d.suppressedInstallments) ? d.suppressedInstallments : [];
+      d.cardInstallments = d.cardInstallments.filter(item => !suppressed.includes((item.name || '').toLowerCase().trim()));
+
       d.dailyExpenses.forEach(exp => {
         const parsed = extractInstallmentInfo(exp.desc);
         if (parsed) {
-          const exists = d.cardInstallments.some(i => i.name.toLowerCase().trim() === parsed.baseName.toLowerCase().trim());
+          const norm = parsed.baseName.toLowerCase().trim();
+          if (suppressed.includes(norm)) return;
+          const exists = d.cardInstallments.some(i => i.name.toLowerCase().trim() === norm);
           if (!exists) {
             d.cardInstallments.push({
               id: `inst-auto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -922,7 +927,6 @@
       });
 
       const projected = buildProjectedInstallmentsForMonth(m);
-      const suppressed = Array.isArray(d.suppressedInstallments) ? d.suppressedInstallments : [];
       projected.forEach(proj => {
         const norm = proj.name.toLowerCase().trim();
         if (suppressed.includes(norm)) return;
