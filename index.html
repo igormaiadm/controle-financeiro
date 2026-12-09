@@ -476,7 +476,7 @@
 
         <!-- Controle de Parcelamentos Individualizado -->
         <section class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3.5">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-base font-bold flex items-center gap-2">
                 <i data-lucide="layers" class="w-4 h-4 text-blue-900 dark:text-blue-400"></i>
@@ -484,9 +484,14 @@
               </h2>
               <p class="text-xs text-slate-500 dark:text-slate-400">Cada compra parcelada listada individualmente</p>
             </div>
-            <button onclick="openAddInstallmentModal()" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition flex items-center gap-1">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button onclick="rescanCurrentMonthInstallments()" title="Detectar parcelas do extrato/outros meses" class="text-xs font-medium px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition flex items-center gap-1">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="openAddInstallmentModal()" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar
+              </button>
+            </div>
           </div>
           <div id="installments-list-container" class="space-y-2.5"></div>
         </section>
@@ -725,14 +730,15 @@
 
     function extractInstallmentInfo(description) {
       const cleanDesc = String(description || '').trim();
-      const match = cleanDesc.match(/(?:[-–—]?\s*(?:parcela|parc\.?)\s*)?(\d{1,2})\s*\/\s*(\d{1,2})\s*$/i);
+      // Suporta formatos Nubank como "Loja - Parcela 4/6", "Loja Parcela 04/06", "Loja 4/6" ou "Loja - 4/6"
+      const match = cleanDesc.match(/(?:[-–—]?\s*(?:parcela|parc\.?)\s*)?(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\))?\s*$/i);
       if (!match) return null;
       const cur = parseInt(match[1], 10);
       const total = parseInt(match[2], 10);
       if (!cur || !total || total <= 1 || cur > total) return null;
       const baseName = cleanDesc
-        .replace(/(?:[-–—]?\s*(?:parcela|parc\.?)\s*)?\d{1,2}\s*\/\s*\d{1,2}\s*$/i, '')
-        .replace(/[-–—]\s*$/, '')
+        .replace(/(?:[-–—]?\s*(?:parcela|parc\.?)\s*)?\d{1,2}\s*\/\s*\d{1,2}(?:\s*\))?\s*$/i, '')
+        .replace(/[-–—(]\s*$/, '')
         .trim();
       return { baseName: baseName || cleanDesc, cur, total };
     }
@@ -1052,10 +1058,14 @@
           getCurrentMonthData();
         });
         appState.currentMonth = prevMonth;
-        getCurrentMonthData();
+        const activeNormalized = getCurrentMonthData();
 
         saveLocalState();
         renderAll();
+
+        // Garante que o mês ativo atual também seja gravado atualizado no Firestore
+        const activeDocRef = doc(fbDb, 'artifacts', appId, 'users', uid, 'months', prevMonth);
+        await setDoc(activeDocRef, { data: activeNormalized, updatedAt: Date.now() }, { merge: true });
       } catch (err) {
         console.error('Erro ao pré-carregar meses do Firestore:', err);
       }
@@ -1949,16 +1959,27 @@
     window.updateCsvReviewSummary = () => {
       const items = window._pendingCsvImportItems || [];
       let count = 0;
-      let sum = 0;
+      let total = 0;
       document.querySelectorAll('#csv-review-list input[type="checkbox"]').forEach(cb => {
         const idx = parseInt(cb.getAttribute('data-csv-idx'), 10);
         if (cb.checked && items[idx]) {
           count++;
-          sum += Number(items[idx].amount) || 0;
+          total += Number(items[idx].amount) || 0;
         }
       });
       const el = document.getElementById('csv-review-total');
-      if (el) el.textContent = `${count} selecionadas • ${formatBRL(sum)}`;
+      if (el) {
+        el.innerHTML = `${count} ${count === 1 ? 'selecionada' : 'selecionadas'} • <strong>${formatBRL(total)}</strong>`;
+      }
+    };
+
+    window.rescanCurrentMonthInstallments = async () => {
+      const data = getCurrentMonthData();
+      data.suppressedInstallments = [];
+      getCurrentMonthData();
+      await persistMonthData();
+      renderAll();
+      showToast('Parcelamentos sincronizados e detectados!');
     };
 
     window.confirmCsvReviewImport = async () => {
@@ -1970,6 +1991,11 @@
         const idx = parseInt(cb.getAttribute('data-csv-idx'), 10);
         if (cb.checked && items[idx]) {
           const it = items[idx];
+          const parsedInst = extractInstallmentInfo(it.desc);
+          if (parsedInst && Array.isArray(data.suppressedInstallments)) {
+            const norm = parsedInst.baseName.toLowerCase().trim();
+            data.suppressedInstallments = data.suppressedInstallments.filter(s => s !== norm);
+          }
           data.dailyExpenses.push({
             id: `csv-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
             date: it.date,
@@ -1988,6 +2014,7 @@
       closeModal();
 
       if (added > 0) {
+        getCurrentMonthData();
         await persistMonthData();
         renderAll();
         showToast(`${added} ${added === 1 ? 'compra importada' : 'compras importadas'} sem duplicar!`);
