@@ -922,8 +922,11 @@
       });
 
       const projected = buildProjectedInstallmentsForMonth(m);
+      const suppressed = Array.isArray(d.suppressedInstallments) ? d.suppressedInstallments : [];
       projected.forEach(proj => {
-        const exists = d.cardInstallments.some(i => i.name.toLowerCase().trim() === proj.name.toLowerCase().trim());
+        const norm = proj.name.toLowerCase().trim();
+        if (suppressed.includes(norm)) return;
+        const exists = d.cardInstallments.some(i => i.name.toLowerCase().trim() === norm);
         if (!exists) {
           d.cardInstallments.push(proj);
         }
@@ -1597,10 +1600,13 @@
                   Parcela <strong class="text-blue-900 dark:text-blue-400">${cur}/${tot}</strong> • ${rem === 0 ? 'Última parcela!' : `Faltam ${rem} ${rem === 1 ? 'parcela' : 'parcelas'}`}
                 </div>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
-                <span class="text-xs font-bold tabular-nums">${formatBRL(item.monthlyAmount)}</span>
-                <button onclick="openEditInstallmentModal('${item.id}')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+              <div class="flex items-center gap-0.5 shrink-0">
+                <span class="text-xs font-bold tabular-nums mr-1">${formatBRL(item.monthlyAmount)}</span>
+                <button onclick="openEditInstallmentModal('${item.id}')" title="Editar parcelamento" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition">
                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="deleteInstallmentDirect('${item.id}')" title="Excluir parcelamento" class="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
@@ -2016,9 +2022,14 @@
     window.saveNewInstallmentModal = async (e) => {
       e.preventDefault();
       const data = getCurrentMonthData();
+      const name = document.getElementById('inst-new-name').value.trim();
+      const norm = name.toLowerCase();
+      if (Array.isArray(data.suppressedInstallments)) {
+        data.suppressedInstallments = data.suppressedInstallments.filter(s => s !== norm);
+      }
       data.cardInstallments.push({
         id: `inst-${Date.now()}`,
-        name: document.getElementById('inst-new-name').value.trim(),
+        name,
         cur: parseInt(document.getElementById('inst-new-cur').value, 10) || 1,
         total: parseInt(document.getElementById('inst-new-tot').value, 10) || 1,
         monthlyAmount: parseFloat(document.getElementById('inst-new-val').value) || 0
@@ -2054,7 +2065,7 @@
             </div>
             <div>
               <label class="block text-slate-500 dark:text-slate-400 mb-1">Valor/Mês (R$)</label>
-              <input type="number" id="inst-edit-val" step="0.01" value="${item.monthlyAmount}" required
+              <input type="number" id="inst-edit-val" step="0.01" min="0.01" value="${item.monthlyAmount}" required
                 class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-sm tabular-nums" />
             </div>
           </div>
@@ -2067,6 +2078,27 @@
           </div>
         </form>
       `);
+    };
+
+    window.deleteInstallmentDirect = async (id) => {
+      const data = getCurrentMonthData();
+      const target = data.cardInstallments.find(i => i.id === id);
+      if (target && target.name) {
+        if (!Array.isArray(data.suppressedInstallments)) data.suppressedInstallments = [];
+        const norm = target.name.toLowerCase().trim();
+        if (!data.suppressedInstallments.includes(norm)) {
+          data.suppressedInstallments.push(norm);
+        }
+      }
+      data.cardInstallments = data.cardInstallments.filter(i => i.id !== id);
+      await persistMonthData();
+      renderAll();
+      showToast('Parcelamento removido.');
+    };
+
+    window.deleteInstallmentModal = async (id) => {
+      await window.deleteInstallmentDirect(id);
+      closeModal();
     };
 
     window.saveEditInstallmentModal = async (e, id) => {
@@ -2083,15 +2115,6 @@
         renderAll();
         showToast('Parcelamento atualizado!');
       }
-    };
-
-    window.deleteInstallmentModal = async (id) => {
-      const data = getCurrentMonthData();
-      data.cardInstallments = data.cardInstallments.filter(i => i.id !== id);
-      await persistMonthData();
-      closeModal();
-      renderAll();
-      showToast('Parcelamento removido.');
     };
 
     window.openEditDailyModal = (idx) => {
